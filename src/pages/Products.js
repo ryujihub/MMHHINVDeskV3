@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Box,
   Button,
@@ -32,10 +32,12 @@ import {
 import { DataGrid } from '@mui/x-data-grid';
 import { useInventory } from '../contexts/InventoryContext.js';
 import { useAuth } from '../contexts/AuthContext.js';
+import { useLocation } from 'react-router-dom';
 
 const Products = () => {
-  const { products, categories, loading, addProduct, updateProduct, deleteProduct } = useInventory();
+  const { products, categories, loading, addProduct, updateProduct, deleteProduct, updatePhysicalCount } = useInventory();
   const { hasPermission } = useAuth();
+  const location = useLocation();
   
   // Debug logging
   console.log('Products loaded:', products);
@@ -47,22 +49,40 @@ const Products = () => {
   const [editingProduct, setEditingProduct] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
-
-  // Form state
   const [formData, setFormData] = useState({
     name: '',
-    sku: '',
+    productCode: '',
     category: '',
-    
     price: '',
     sellingPrice: '',
     cost: '',
-    currentStock: '',
-    reorderPoint: '',
+    currentStock: '0',
+    minimumStock: '0',
+    physicalCount: '0', // Add physicalCount to initial state
+    variance: 0,
+    variancePercentage: 0,
     unit: '',
     description: '',
-    location: ''
+    location: '',
+    createdAt: null,
+    lastUpdated: null
   });
+
+  // Calculate variance between current stock and minimum stock (total stock)
+  const calculateVariance = (currentStock, minimumStock) => {
+    const current = parseInt(currentStock) || 0;
+    const total = parseInt(minimumStock) || 0;
+
+    // Calculate how many items are missing from total stock
+    const variance = current - total;
+    const variancePercentage = total === 0 ? 0 : (variance / total) * 100;
+
+    return {
+      variance,
+      variancePercentage,
+      status: variance === 0 ? 'MATCH' : variance > 0 ? 'EXCESS' : 'MISSING'
+    };
+  };
 
   // Filtered products based on search
   const filteredProducts = useMemo(() => {
@@ -98,7 +118,7 @@ const Products = () => {
     { 
       field: 'sku', 
       headerName: 'Product Code', 
-      width: 120,
+      width: 100,
       valueGetter: (params) => params.row.productCode || params.row.sku || ''
     },
     { field: 'name', headerName: 'Product Name', width: 200 },
@@ -116,7 +136,7 @@ const Products = () => {
     { 
       field: 'sellingPrice', 
       headerName: 'Selling Price', 
-      width: 120,
+      width: 100,
       valueFormatter: (params) => {
         if (params.value == null || params.value === undefined) return '₱0.00';
         return `₱${Number(params.value).toFixed(2)}`;
@@ -132,11 +152,77 @@ const Products = () => {
       }
     },
     { field: 'currentStock', headerName: 'Current Stock', width: 100 },
+    { field: 'minimumStock', headerName: 'Target Stock', width: 100 },
+    {
+      field: 'targetGap',
+      headerName: 'Target Gap',
+      width: 100,
+      renderCell: (params) => {
+        const targetGap = params.row.targetGap || 0;
+        let color = 'default';
+        let label = 'No Gap';
+
+        if (targetGap > 0) {
+          color = 'warning'; // Orange/Red if stock is below target
+          label = `Gap: ${targetGap}`;
+        } else if (targetGap <= 0) {
+          color = 'success'; // Green if stock meets/exceeds target
+          label = `OK`;
+        }
+
+        return (
+          <Tooltip title={`Target Stock: ${params.row.minimumStock || 0}, Current Stock: ${params.row.currentStock || 0}`}>
+            <Chip label={label} color={color} size="small" />
+          </Tooltip>
+        );
+      }
+    },
+    {
+      field: 'physicalCount',
+      headerName: 'Physical Count',
+      width: 120,
+      renderCell: (params) => (
+        <TextField
+          value={params.row.physicalCount || ''}
+          type="number"
+          size="small"
+          onChange={(e) => updatePhysicalCount(params.row.id, parseInt(e.target.value) || 0)}
+          inputProps={{ min: 0 }}
+        />
+      ),
+    },
+    {
+      field: 'inventoryVariance',
+      headerName: 'Inventory Variance',
+      width: 130,
+      renderCell: (params) => {
+        const inventoryVariance = params.row.inventoryVariance || 0;
+        let color = 'default';
+        let label = 'No Variance';
+
+        if (inventoryVariance < 0) {
+          color = 'error'; // Red if missing
+          label = `Missing: ${Math.abs(inventoryVariance)}`;
+        } else if (inventoryVariance > 0) {
+          color = 'success'; // Green if excess
+          label = `Excess: +${inventoryVariance}`;
+        } else {
+          color = 'default'; // Gray if no variance
+          label = 'No Variance';
+        }
+
+        return (
+          <Tooltip title={`Physical Count: ${params.row.physicalCount || 0}, Current Stock: ${params.row.currentStock || 0}`}>
+            <Chip label={label} color={color} size="small" />
+          </Tooltip>
+        );
+      }
+    },
     { field: 'unit', headerName: 'Unit', width: 80 },
     { 
       field: 'status', 
       headerName: 'Status', 
-      width: 120,
+      width: 100,
       renderCell: (params) => {
         const stock = params.row.currentStock || 0;
         const reorderPoint = params.row.reorderPoint || 0;
@@ -160,31 +246,27 @@ const Products = () => {
       width: 120,
       sortable: false,
       renderCell: (params) => (
-        <Box>
+    <Box sx={{ p: 2 }}>
           {hasPermission('edit') && (
-            <Tooltip title="Edit">
-              <IconButton
-                size="small"
-                onClick={() => handleEdit(params.row)}
-                color="primary"
-              >
-                <EditIcon />
-              </IconButton>
-            </Tooltip>
+            <IconButton
+              size="small"
+              onClick={() => handleEdit(params.row)}
+              color="primary"
+            >
+              <EditIcon />
+            </IconButton>
           )}
           {hasPermission('all') && (
-            <Tooltip title="Delete">
-              <IconButton
-                size="small"
-                onClick={() => handleDelete(params.row.id)}
-                color="error"
-              >
-                <DeleteIcon />
-              </IconButton>
-            </Tooltip>
+            <IconButton
+              size="small"
+              onClick={() => handleDelete(params.row.id)}
+              color="error"
+            >
+              <DeleteIcon />
+            </IconButton>
           )}
         </Box>
-      )
+      ),
     }
   ];
 
@@ -194,7 +276,8 @@ const Products = () => {
       // Map productCode to sku for the form if it exists
       setFormData({
         ...product,
-        sku: product.productCode || product.sku || ''
+        sku: product.productCode || product.sku || '',
+        physicalCount: product.physicalCount || '', // Populate physicalCount
       });
     } else {
       setEditingProduct(null);
@@ -206,10 +289,12 @@ const Products = () => {
         sellingPrice: '',
         cost: '',
         currentStock: '',
+        minimumStock: '',
         reorderPoint: '',
         unit: '',
         description: '',
-        location: ''
+        location: '',
+        physicalCount: '',
       });
     }
     setOpenDialog(true);
@@ -266,7 +351,9 @@ const Products = () => {
       sellingPrice: formData.sellingPrice ? Number(formData.sellingPrice) : 0,
       cost: formData.cost ? Number(formData.cost) : 0,
       currentStock: formData.currentStock ? Number(formData.currentStock) : 0,
-      reorderPoint: formData.reorderPoint ? Number(formData.reorderPoint) : 0
+      physicalCount: formData.physicalCount ? Number(formData.physicalCount) : 0, // Include physicalCount
+      reorderPoint: formData.reorderPoint ? Number(formData.reorderPoint) : 0,
+      minimumStock: formData.minimumStock ? Number(formData.minimumStock) : 0
     };
 
     try {
@@ -337,7 +424,7 @@ const Products = () => {
       {/* Page Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Box>
-          <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold', mb: 1 }}>
+          <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold', mb: 1, color: '#3b82f6' }}>
             Products
           </Typography>
           <Typography variant="body1" color="text.secondary">
@@ -349,7 +436,12 @@ const Products = () => {
             variant="contained"
             startIcon={<AddIcon />}
             onClick={() => handleOpenDialog()}
-            sx={{ backgroundColor: '#3b82f6' }}
+            sx={{
+              backgroundColor: '#3b82f6',
+              '&:hover': {
+                backgroundColor: '#2563eb'
+              }
+            }}
           >
             Add Product
           </Button>
@@ -357,17 +449,19 @@ const Products = () => {
       </Box>
 
       {/* Search and Actions Bar */}
-      <Card sx={{ mb: 3 }}>
+      <Card sx={{ mb: 3, boxShadow: 3, borderRadius: 2 }}>
         <CardContent>
           <Grid container spacing={2} alignItems="center">
             <Grid item xs={12} md={6}>
               <TextField
                 fullWidth
+                variant="outlined"
                 placeholder="Search products..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 InputProps={{
-                  startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />
+                  startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />,
+                  sx: { borderRadius: 1 }
                 }}
               />
             </Grid>
@@ -377,6 +471,7 @@ const Products = () => {
                   variant="outlined"
                   startIcon={<UploadIcon />}
                   onClick={handleImport}
+                  sx={{ borderRadius: 1 }}
                 >
                   Import
                 </Button>
@@ -384,6 +479,7 @@ const Products = () => {
                   variant="outlined"
                   startIcon={<DownloadIcon />}
                   onClick={handleExport}
+                  sx={{ borderRadius: 1 }}
                 >
                   Export
                 </Button>
@@ -394,7 +490,7 @@ const Products = () => {
       </Card>
 
       {/* Products DataGrid */}
-      <Card>
+      <Card sx={{ boxShadow: 3, borderRadius: 2 }}>
         <CardContent sx={{ p: 0 }}>
           {loading ? (
             <Box sx={{ p: 4, textAlign: 'center' }}>
@@ -409,23 +505,46 @@ const Products = () => {
               </Typography>
             </Box>
           ) : (
-            <DataGrid
-              rows={filteredProducts}
-              columns={columns}
-              pageSize={10}
-              rowsPerPageOptions={[10, 25, 50]}
-              disableSelectionOnClick
-              autoHeight
-              sx={{
-                '& .MuiDataGrid-cell': {
-                  borderBottom: '1px solid #e5e7eb'
-                },
-                '& .MuiDataGrid-columnHeaders': {
-                  backgroundColor: '#f8fafc',
-                  borderBottom: '2px solid #e5e7eb'
-                }
-              }}
-            />
+            <div className="table-responsive">
+              <DataGrid
+                rows={filteredProducts}
+                columns={columns}
+                pageSize={10}
+                rowsPerPageOptions={[10, 25, 50]}
+                disableSelectionOnClick
+                autoHeight
+                sx={{
+                  '& .MuiDataGrid-root': {
+                    border: 'none',
+                    borderRadius: 2,
+                  },
+                  '& .MuiDataGrid-cell': {
+                    borderBottom: '1px solid #e0e0e0',
+                    padding: '8px 16px',
+                  },
+                  '& .MuiDataGrid-columnHeaders': {
+                    backgroundColor: '#f5f5f5',
+                    borderBottom: '2px solid #e0e0e0',
+                    borderRadius: '8px 8px 0 0',
+                  },
+                  '& .MuiDataGrid-columnHeaderTitle': {
+                    fontWeight: 'bold',
+                  },
+                  '& .MuiDataGrid-row': {
+                    '&:nth-of-type(odd)': {
+                      backgroundColor: '#fafafa',
+                    },
+                    '&:hover': {
+                      backgroundColor: '#e3f2fd',
+                    },
+                  },
+                  '& .MuiDataGrid-footerContainer': {
+                    borderTop: '1px solid #e0e0e0',
+                    borderRadius: '0 0 8px 8px',
+                  },
+                }}
+              />
+            </div>
           )}
         </CardContent>
       </Card>
@@ -551,6 +670,25 @@ const Products = () => {
             <Grid item xs={12} sm={6}>
               <TextField
                 fullWidth
+                label="Physical Count"
+                type="number"
+                value={formData.physicalCount}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value === '' || isNaN(value)) {
+                    handleInputChange('physicalCount', '');
+                  } else {
+                    handleInputChange('physicalCount', parseInt(value));
+                  }
+                }}
+                margin="normal"
+                inputProps={{ min: 0 }}
+                helperText="The actual physical count of stock during an audit"
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
                 label="Reorder Point"
                 type="number"
                 value={formData.reorderPoint}
@@ -564,6 +702,25 @@ const Products = () => {
                 }}
                 margin="normal"
                 inputProps={{ min: 0 }}
+              />
+            </Grid>
+    <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
+                label="Target Stock"
+                type="number"
+                value={formData.minimumStock} // Using minimumStock as Target Stock
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value === '' || isNaN(value)) {
+                    handleInputChange('minimumStock', '');
+                  } else {
+                    handleInputChange('minimumStock', parseInt(value));
+                  }
+                }}
+                margin="normal"
+                inputProps={{ min: 0 }}
+                helperText="The target stock level for reorder purposes"
               />
             </Grid>
             <Grid item xs={12} sm={6}>
@@ -601,7 +758,7 @@ const Products = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={handleCloseDialog}>Cancel</Button>
-          <Button onClick={handleSubmit} variant="contained">
+          <Button onClick={handleSubmit} variant="contained" sx={{ backgroundColor: '#3b82f6' }}>
             {editingProduct ? 'Update' : 'Add'} Product
           </Button>
         </DialogActions>

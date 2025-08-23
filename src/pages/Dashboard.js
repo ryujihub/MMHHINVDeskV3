@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   Box,
   Grid,
@@ -27,15 +27,20 @@ import { useInventory } from '../contexts/InventoryContext.js';
 import { useAuth } from '../contexts/AuthContext.js';
 import { setupCurrentUserAsAdmin, checkCurrentUserRole } from '../utils/setupAdminUser.js';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { useNavigate } from 'react-router-dom';
+import { collection, query, orderBy, limit as fbLimit, onSnapshot } from 'firebase/firestore';
+import { db } from '../config/firebase.js';
 
 const Dashboard = () => {
   const { products, categories, getLowStockProducts } = useInventory();
-  const { user, isAdmin, getUserRole } = useAuth();
+  const { user, isAdmin, getUserRole, hasPermission } = useAuth();
+  const navigate = useNavigate();
   const [adminSetupMessage, setAdminSetupMessage] = useState('');
   const [adminSetupSeverity, setAdminSetupSeverity] = useState('info');
+  const [recentActivity, setRecentActivity] = useState([]);
 
-  const lowStockProducts = getLowStockProducts();
-  const totalValue = products.reduce((sum, product) => {
+  const lowStockProducts = (products || []).filter(p => (Number(p.currentStock) || 0) <= (Number(p.reorderPoint) || 0));
+  const totalValue = (products || []).reduce((sum, product) => {
     const stock = Number(product.currentStock) || 0;
     // Use cost if available, otherwise fallback to price, then to 0
     const cost = Number(product.cost) || Number(product.price) || 0;
@@ -56,7 +61,7 @@ const Dashboard = () => {
   }, 0);
 
   // Check if we have products but no total value (missing cost/price data)
-  const hasProductsButNoValue = products.length > 0 && totalValue === 0;
+  const hasProductsButNoValue = (products || []).length > 0 && totalValue === 0;
   if (hasProductsButNoValue) {
     console.log('Warning: Products exist but Total Value is 0. Check if products have cost or price fields set.');
   }
@@ -94,18 +99,21 @@ const Dashboard = () => {
     }
   };
 
-  // Sample chart data - replace with actual data
-  const stockData = [
-    { name: 'Tools', value: products.filter(p => p.category === 'Tools').length },
-    { name: 'Painting', value: products.filter(p => p.category === 'Painting').length },
-    { name: 'Plumbing', value: products.filter(p => p.category === 'Plumbing').length },
-    { name: 'Electrical', value: products.filter(p => p.category === 'Electrical').length },
-    { name: 'Hardware', value: products.filter(p => p.category === 'Hardware').length }
-  ];
+  const stockData = useMemo(() => {
+    const categoryCounts = new Map();
+    (categories || []).forEach(cat => categoryCounts.set(cat.name, 0));
+
+    (products || []).forEach(product => {
+      const categoryName = product.category || 'Uncategorized';
+      categoryCounts.set(categoryName, (categoryCounts.get(categoryName) || 0) + 1);
+    });
+
+    return Array.from(categoryCounts.entries()).map(([name, value]) => ({ name, value }));
+  }, [products, categories]);
 
   const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8'];
 
-  const StatCard = ({ title, value, subtitle, icon, color, action }) => (
+  const StatCard = ({ title, value, subtitle, icon, color, action, onAction }) => (
     <Card sx={{ height: '100%' }}>
       <CardContent>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
@@ -124,7 +132,7 @@ const Dashboard = () => {
             {icon}
           </Box>
           {action && (
-            <Button size="small" variant="outlined" startIcon={<AddIcon />}>
+            <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={onAction}>
               {action}
             </Button>
           )}
@@ -144,19 +152,48 @@ const Dashboard = () => {
     </Card>
   );
 
+  // Quick actions handlers
+  const handleAddNewProduct = () => {
+    navigate('/products', { state: { openAddDialog: true } });
+  };
+
+  const handleViewReports = () => {
+    navigate('/reports');
+  };
+
+  // Subscribe to recent activity (if collection exists)
+  useEffect(() => {
+    try {
+      const q = query(
+        collection(db, 'activity'),
+        orderBy('createdAt', 'desc'),
+        fbLimit(10)
+      );
+      const unsub = onSnapshot(q, (snapshot) => {
+        const items = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setRecentActivity(items);
+      }, (err) => {
+        console.error('Recent activity subscription error:', err);
+      });
+      return () => unsub();
+    } catch (e) {
+      console.error('Failed to subscribe to activity:', e);
+    }
+  }, []);
+
   return (
     <Box>
       {/* Page Header */}
       <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold', mb: 1 }}>
+        <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold', mb: 1, color: '#3b82f6' }}>
           Dashboard
         </Typography>
         <Typography variant="body1" color="text.secondary">
           Welcome back, {user?.name}! Here's an overview of your inventory system.
         </Typography>
         
-        {/* Admin Setup Section */}
-        {!isAdmin() && (
+        {/* Admin Setup Section - Only show for users who need admin setup */}
+        {user && user.role === 'admin' && !hasPermission('admin') && (
           <Box sx={{ mt: 2, p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
             <Typography variant="h6" sx={{ mb: 1 }}>
               🔧 Admin Setup Required
@@ -206,6 +243,7 @@ const Dashboard = () => {
             icon={<InventoryIcon />}
             color="#3b82f6"
             action="Add Product"
+            onAction={handleAddNewProduct}
           />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
@@ -225,6 +263,7 @@ const Dashboard = () => {
             icon={<WarningIcon />}
             color="#f59e0b"
             action="View All"
+            onAction={() => navigate('/products')}
           />
         </Grid>
 
@@ -271,13 +310,13 @@ const Dashboard = () => {
               </Box>
               
               <List>
-                <ListItem>
+                <ListItem button onClick={handleAddNewProduct}>
                   <ListItemIcon>
                     <AddIcon color="primary" />
                   </ListItemIcon>
                   <ListItemText primary="Add New Product" />
                 </ListItem>
-                <ListItem>
+                <ListItem button onClick={handleViewReports}>
                   <ListItemIcon>
                     <ViewIcon color="primary" />
                   </ListItemIcon>
@@ -340,27 +379,46 @@ const Dashboard = () => {
               <Typography variant="h6" sx={{ mb: 3, fontWeight: 'bold' }}>
                 Recent Activity
               </Typography>
-              <List dense>
-                <ListItem sx={{ px: 0 }}>
-                  <ListItemIcon>
-                    <TrendingUpIcon color="success" />
-                  </ListItemIcon>
-                  <ListItemText
-                    primary="New product added: Paint Brush"
-                    secondary="2 hours ago"
-                  />
-                </ListItem>
-                <Divider />
-                <ListItem sx={{ px: 0 }}>
-                  <ListItemIcon>
-                    <InventoryIcon color="warning" />
-                  </ListItemIcon>
-                  <ListItemText
-                    primary="Stock updated: Hammer"
-                    secondary="2 days ago"
-                  />
-                </ListItem>
-              </List>
+              {recentActivity.length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  No recent activity yet.
+                </Typography>
+              ) : (
+                <List dense>
+                  {recentActivity.map((item) => (
+                    <React.Fragment key={item.id}>
+                      <ListItem sx={{ px: 0 }}>
+                        <ListItemIcon>
+                          {(() => {
+                            const type = item.type || '';
+                            if (type.startsWith('product')) return <InventoryIcon color="primary" />;
+                            if (type.startsWith('category')) return <InventoryIcon color="info" />;
+                            if (type.startsWith('sale')) return <TrendingUpIcon color="success" />;
+                            return <TrendingUpIcon color="action" />;
+                          })()}
+                        </ListItemIcon>
+                        <ListItemText
+                          primary={item.message || item.title || 'Activity'}
+                          secondary={(() => {
+                            const ts = item.createdAt?.toDate?.();
+                            const when = ts ? ts.toLocaleString() : '';
+                            if (item.type?.startsWith('sale')) {
+                              const parts = [];
+                              if (item.saleNumber) parts.push(item.saleNumber);
+                              if (item.customerName) parts.push(item.customerName);
+                              if (typeof item.total === 'number') parts.push(`₱${item.total.toFixed(2)}`);
+                              const details = parts.join(' • ');
+                              return details ? `${details} • ${when}` : when;
+                            }
+                            return when;
+                          })()}
+                        />
+                      </ListItem>
+                      <Divider />
+                    </React.Fragment>
+                  ))}
+                </List>
+              )}
             </CardContent>
           </Card>
         </Grid>

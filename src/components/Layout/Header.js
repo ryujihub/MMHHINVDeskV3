@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AppBar,
   Toolbar,
@@ -6,17 +7,17 @@ import {
   Typography,
   Box,
   InputBase,
-  Badge,
   Menu,
   MenuItem,
   Avatar,
-  Chip
+  Tooltip // Import Tooltip
 } from '@mui/material';
 import {
   Menu as MenuIcon,
   Search as SearchIcon,
-  Notifications as NotificationsIcon,
-  AccountCircle as AccountCircleIcon
+  AccountCircle as AccountCircleIcon,
+  Person as PersonIcon,
+  Settings as SettingsIcon
 } from '@mui/icons-material';
 import { styled, alpha } from '@mui/material/styles/index.js';
 import { useAuth } from '../../contexts/AuthContext.js';
@@ -31,7 +32,7 @@ const Search = styled('div')(({ theme }) => ({
   },
   marginRight: theme.spacing(2),
   marginLeft: 0,
-  width: '100%',
+  width: '90%',
   [theme.breakpoints.up('sm')]: {
     marginLeft: theme.spacing(3),
     width: 'auto',
@@ -62,12 +63,20 @@ const StyledInputBase = styled(InputBase)(({ theme }) => ({
 }));
 
 const Header = ({ onMenuClick }) => {
+  const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { getLowStockProducts } = useInventory();
   const [anchorEl, setAnchorEl] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const lowStockCount = getLowStockProducts().length;
+  const handleProfileClick = () => {
+    handleProfileMenuClose();
+    navigate('/profile');
+  };
+
+  const handleSettingsClick = () => {
+    handleProfileMenuClose();
+    navigate('/settings');
+  };
 
   const handleProfileMenuOpen = (event) => {
     setAnchorEl(event.currentTarget);
@@ -127,22 +136,6 @@ const Header = ({ onMenuClick }) => {
         <Box sx={{ flexGrow: 1 }} />
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          {/* Low Stock Alert */}
-          <Chip
-            icon={<NotificationsIcon />}
-            label={`${lowStockCount} Low Stock`}
-            color={lowStockCount > 0 ? 'warning' : 'default'}
-            variant={lowStockCount > 0 ? 'filled' : 'outlined'}
-            size="small"
-          />
-
-          {/* Notifications */}
-          <IconButton color="inherit">
-            <Badge badgeContent={4} color="error">
-              <NotificationsIcon />
-            </Badge>
-          </IconButton>
-
           {/* User Menu */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Avatar sx={{ width: 32, height: 32, bgcolor: '#3b82f6' }}>
@@ -156,13 +149,15 @@ const Header = ({ onMenuClick }) => {
                 {user?.role === 'admin' ? 'Administrator' : 'Staff Member'}
               </Typography>
             </Box>
-            <IconButton
-              size="small"
-              onClick={handleProfileMenuOpen}
-              color="inherit"
-            >
-              <AccountCircleIcon />
-            </IconButton>
+            <Tooltip title="Account">
+              <IconButton
+                size="small"
+                onClick={handleProfileMenuOpen}
+                color="inherit"
+              >
+                <AccountCircleIcon />
+              </IconButton>
+            </Tooltip>
           </Box>
         </Box>
 
@@ -180,11 +175,17 @@ const Header = ({ onMenuClick }) => {
             horizontal: 'right',
           }}
         >
-          <MenuItem onClick={handleProfileMenuClose}>
-            <Typography variant="body2">Profile</Typography>
+          <MenuItem onClick={handleProfileClick}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <PersonIcon fontSize="small" />
+              <Typography variant="body2">Profile</Typography>
+            </Box>
           </MenuItem>
-          <MenuItem onClick={handleProfileMenuClose}>
-            <Typography variant="body2">Settings</Typography>
+          <MenuItem onClick={handleSettingsClick}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <SettingsIcon fontSize="small" />
+              <Typography variant="body2">Settings</Typography>
+            </Box>
           </MenuItem>
           <MenuItem onClick={handleLogout}>
             <Typography variant="body2" color="error">Logout</Typography>

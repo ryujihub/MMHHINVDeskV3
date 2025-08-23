@@ -173,7 +173,7 @@ const Categories = () => {
       {/* Page Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Box>
-          <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold', mb: 1 }}>
+          <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold', mb: 1, color: '#3b82f6' }}>
             Categories
           </Typography>
           <Typography variant="body1" color="text.secondary">
@@ -185,7 +185,12 @@ const Categories = () => {
             variant="contained"
             startIcon={<AddIcon />}
             onClick={() => handleOpenDialog()}
-            sx={{ backgroundColor: '#3b82f6' }}
+            sx={{ 
+              backgroundColor: '#3b82f6',
+              '&:hover': {
+                backgroundColor: '#2563eb'
+              }
+            }}
           >
             Add Category
           </Button>
@@ -243,7 +248,7 @@ const Categories = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={handleCloseDialog}>Cancel</Button>
-          <Button onClick={handleSubmit} variant="contained">
+          <Button onClick={handleSubmit} variant="contained" sx={{ backgroundColor: '#3b82f6' }}>
             {editingCategory ? 'Update' : 'Add'} Category
           </Button>
         </DialogActions>

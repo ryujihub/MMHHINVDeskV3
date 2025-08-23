@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Box, CssBaseline } from '@mui/material';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider/index.js';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns/index.js';
@@ -13,9 +13,9 @@ import Header from './components/Layout/Header.js';
 import Dashboard from './pages/Dashboard.js';
 import Products from './pages/Products.js';
 import Categories from './pages/Categories.js';
-import SalesOrders from './pages/SalesOrders.js';
 import Reports from './pages/Reports.js';
 import Settings from './pages/Settings.js';
+import Profile from './pages/Profile.js';
 import Login from './pages/Login.js';
 
 // Context
@@ -65,14 +65,25 @@ const AppContent = () => {
       <Sidebar open={sidebarOpen} onToggle={() => setSidebarOpen(!sidebarOpen)} />
       <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
         <Header onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
-        <Box component="main" sx={{ flexGrow: 1, p: 3, overflow: 'auto' }}>
+        <Box
+          component="main"
+          sx={{
+            flexGrow: 1,
+            p: 3,
+            width: '100%', // Ensure it takes full width
+            maxWidth: '1400px', // Max width for content
+            mx: 'auto', // Center the content
+            overflowY: 'auto', // Allow vertical scrolling for content
+            height: 'calc(100vh - 64px)', // Adjust height based on header (assuming header height is 64px)
+          }}
+        >
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/products" element={<Products />} />
             <Route path="/categories" element={<Categories />} />
-            <Route path="/sales-orders" element={<SalesOrders />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/profile" element={<Profile />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Box>

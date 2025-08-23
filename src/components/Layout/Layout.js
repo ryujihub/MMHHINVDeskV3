@@ -3,7 +3,7 @@ import { Box } from '@mui/material';
 
 const Layout = ({ children }) => {
   return (
-    <Box sx={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
+    <Box sx={{ display: 'flex', height: '100vh',overflow: 'hidden' }}>
       {children}
     </Box>
   );

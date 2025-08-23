@@ -23,7 +23,7 @@ import {
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext.js';
 
-const drawerWidth = 280;
+const drawerWidth = 170;
 
 const menuItems = [
   {
@@ -40,12 +40,6 @@ const menuItems = [
     ]
   },
   {
-    title: 'Sales',
-    items: [
-      { text: 'Sales Orders', icon: <ReceiptIcon />, path: '/sales-orders' }
-    ]
-  },
-  {
     title: 'Reports',
     items: [
       { text: 'Reports & Analytics', icon: <AssessmentIcon />, path: '/reports' }
@@ -59,7 +53,7 @@ const menuItems = [
   }
 ];
 
-const Sidebar = ({ open, onToggle }) => {
+const Sidebar = ({ open, toggleSidebar }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -111,7 +105,7 @@ const Sidebar = ({ open, onToggle }) => {
         </Typography>
       </Box>
 
-      <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
+      <Box sx={{ flexGrow: 1, overflow: '80vh' }}>
         {menuItems.map((section, sectionIndex) => (
           <Box key={sectionIndex}>
             <ListSubheader
