@@ -2,7 +2,7 @@
   "name": "mmh-hardware-inventory",
   "version": "1.0.0",
   "description": "Metro Manila Hills Hardware Inventory Management System",
-  "main": "public/electron.js",
+  "main": "build/electron.js",
   "homepage": "./",
   "scripts": {
     "start": "react-scripts start",
@@ -12,22 +12,24 @@
     "electron": "electron .",
     "electron-dev": "concurrently \"npm start\" \"wait-on http://localhost:3000 && electron .\"",
     "electron-pack": "electron-builder",
-    "dist": "npm run build && electron-builder"
+    "clean-dist": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"if (Test-Path dist) { Remove-Item dist -Recurse -Force }\"",
+    "dist": "npm run build && electron-builder",
+    "dist-dev": "npm run build && electron-builder --config.win.signAndEditExecutable=false"
   },
   "build": {
     "appId": "com.mmh.hardware.inventory",
     "productName": "MMH Hardware Inventory",
     "directories": {
-      "output": "dist"
+      "output": "dist-out"
     },
     "files": [
       "build/**/*",
-      "node_modules/**/*",
-      "public/electron.js"
+      "node_modules/**/*"
     ],
     "win": {
       "target": "nsis",
-      "icon": "public/icon.ico"
+      "icon": "public/icon.ico",
+      "signAndEditExecutable": false
     },
     "mac": {
       "target": "dmg",

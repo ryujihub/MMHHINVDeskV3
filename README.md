@@ -94,28 +94,33 @@ The system comes with pre-configured demo accounts:
 8. **Reports** - Analytics and insights
 9. **Settings** - System configuration
 
-### Key Components
-- **Layout**: Responsive sidebar navigation
-- **Data Grid**: Advanced table with sorting, filtering, and pagination
-- **Forms**: Modal dialogs for data entry
-- **Charts**: Visual data representation
-- **Notifications**: Real-time alerts and status updates
+## 🚀 Quick Start Guide
+
+### For Developers
+1. **Clone and Setup**: Follow installation steps above
+2. **Development Mode**: Use `npm run electron-dev` for live development
+3. **Testing**: All features work offline with local data storage
+
+### For End Users
+1. **Download**: Get the latest release from the releases page
+2. **Install**: Run the installer for your operating system
+3. **Login**: Use demo accounts or create your own
+4. **Start Managing**: Begin adding products and managing inventory
 
 ## 🔧 Configuration
 
 ### Environment Variables
 Create a `.env` file in the root directory:
-
 ```env
 REACT_APP_APP_NAME=MMH Hardware Inventory
 REACT_APP_VERSION=1.0.0
 ```
 
-### Electron Configuration
-The main Electron process is configured in `public/electron.js` with:
-- Window size: 1400x900 (minimum: 1200x800)
-- Security: Context isolation enabled
-- Menu: Custom application menu with shortcuts
+### Build Configuration
+The application is configured for:
+- **Window Size**: 1400x900 (minimum: 1200x800)
+- **Security**: Context isolation enabled
+- **Menu**: Custom application menu with shortcuts
 
 ## 📊 Data Management
 
@@ -129,98 +134,29 @@ The main Electron process is configured in `public/electron.js` with:
 - **Export**: Data export in multiple formats
 - **Bulk Operations**: Handle large datasets efficiently
 
-## 🎨 Customization
-
-### Theme
-The application uses Material-UI theming with:
-- Primary color: Blue (#3b82f6)
-- Secondary color: Pink (#dc004e)
-- Custom component styling
-- Responsive breakpoints
-
-### Styling
-- CSS-in-JS with Material-UI's `sx` prop
-- Consistent spacing and typography
-- Dark sidebar with light content area
-- Modern card-based layout
-
-## 🚀 Development
-
-### Project Structure
-```
-src/
-├── components/          # Reusable UI components
-│   └── Layout/         # Layout components (Sidebar, Header)
-├── contexts/           # React contexts (Auth, Inventory)
-├── pages/              # Main application pages
-├── App.js              # Main application component
-└── index.js            # Application entry point
-
-public/
-├── electron.js         # Main Electron process
-├── preload.js          # Preload script for security
-└── index.html          # HTML template
-```
-
-### Adding New Features
-1. Create new page components in `src/pages/`
-2. Add routing in `src/App.js`
-3. Update sidebar navigation in `src/components/Layout/Sidebar.js`
-4. Add necessary context methods in `src/contexts/InventoryContext.js`
-
-### Code Style
-- Use functional components with hooks
-- Follow Material-UI design patterns
-- Implement proper error handling
-- Add loading states for async operations
-
-## 📦 Building for Distribution
-
-### Windows
-```bash
-npm run dist
-# Creates installer in dist/ folder
-```
-
-### macOS
-```bash
-npm run dist
-# Creates .dmg file in dist/ folder
-```
-
-### Linux
-```bash
-npm run dist
-# Creates AppImage in dist/ folder
-```
-
-## 🔒 Security Features
-
-- **Context Isolation**: Secure communication between Electron and React
-- **Permission System**: Role-based access control
-- **Input Validation**: Form validation and sanitization
-- **Secure Storage**: Local data storage with validation
-
 ## 🐛 Troubleshooting
 
-### Common Issues
+### Common Issues & Solutions
 
-1. **Dependencies not installing**
+1. **Large File Push Error**
+   ```bash
+   # If you encounter large file errors:
+   git rm -r --cached dist-out/
+   git commit -m "Remove large build files"
+   git push
+   ```
+
+2. **Dependencies not installing**
    ```bash
    npm cache clean --force
    rm -rf node_modules package-lock.json
    npm install
    ```
 
-2. **Electron not starting**
+3. **Electron not starting**
    - Check Node.js version (requires 16+)
    - Ensure all dependencies are installed
    - Check for port conflicts on 3000
-
-3. **Build errors**
-   - Clear build cache: `npm run build -- --reset-cache`
-   - Check for syntax errors in components
-   - Verify all imports are correct
 
 ### Debug Mode
 ```bash
@@ -235,6 +171,21 @@ npm run electron-dev
 - **Memoization**: React.memo and useMemo for expensive operations
 - **Virtual Scrolling**: Data grid handles large datasets efficiently
 - **Local Storage**: Fast data access without network latency
+
+## 🔄 Updates & Version History
+
+### Version 1.0.0
+- ✅ Initial release with core inventory management
+- ✅ Desktop application with Electron
+- ✅ Material-UI based interface
+- ✅ Local data storage
+- ✅ Basic reporting and analytics
+
+### Future Roadmap
+- **v1.1**: Advanced reporting and analytics
+- **v1.2**: Multi-user support and cloud sync
+- **v1.3**: Mobile companion app
+- **v2.0**: Advanced inventory optimization
 
 ## 🤝 Contributing
 
@@ -255,20 +206,12 @@ For support and questions:
 - Contact the development team
 - Check the documentation
 
-## 🔄 Updates
+## 📝 Notes
 
-### Version 1.0.0
-- Initial release with core inventory management
-- Desktop application with Electron
-- Material-UI based interface
-- Local data storage
-- Basic reporting and analytics
-
-### Future Roadmap
-- **v1.1**: Advanced reporting and analytics
-- **v1.2**: Multi-user support and cloud sync
-- **v1.3**: Mobile companion app
-- **v2.0**: Advanced inventory optimization
+- **Build Artifacts**: The `dist-out/` directory contains build outputs and is excluded from version control
+- **Large Files**: Build files (`.exe`) are automatically excluded using `.gitignore`
+- **Offline Mode**: Works without internet connection
+- **Data Backup**: Regular exports recommended for data safety
 
 ---
 

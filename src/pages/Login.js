@@ -9,7 +9,14 @@ import {
   Alert,
   InputAdornment,
   IconButton,
-  Divider
+  Divider,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem
 } from '@mui/material';
 import {
   Visibility,
@@ -19,13 +26,156 @@ import {
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext.js';
 
+// Create User Form Component
+const CreateUserForm = ({ onSuccess, onError }) => {
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    role: 'staff'
+  });
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const { createUser } = useAuth();
+
+  const handleInputChange = (field, value) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    
+    if (formData.password !== formData.confirmPassword) {
+      onError('Passwords do not match');
+      return;
+    }
+
+    if (formData.password.length < 6) {
+      onError('Password must be at least 6 characters long');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const result = await createUser(formData.email, formData.password, {
+        name: formData.name,
+        role: formData.role,
+        permissions: formData.role === 'admin' ? ['view', 'edit', 'delete', 'admin'] : ['view', 'edit']
+      });
+
+      if (result.success) {
+        setSuccess(true);
+        setFormData({
+          name: '',
+          email: '',
+          password: '',
+          confirmPassword: '',
+          role: 'staff'
+        });
+        // Auto-close after 2 seconds
+        setTimeout(() => {
+          onSuccess();
+        }, 2000);
+      } else {
+        onError(result.message);
+      }
+    } catch (error) {
+      onError('Failed to create user');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit}>
+      {success && (
+        <Alert severity="success" sx={{ mb: 2 }}>
+          User created successfully! You can now log in with the new account.
+        </Alert>
+      )}
+      
+      <TextField
+        fullWidth
+        label="Full Name"
+        value={formData.name}
+        onChange={(e) => handleInputChange('name', e.target.value)}
+        margin="normal"
+        required
+      />
+      
+      <TextField
+        fullWidth
+        label="Email"
+        type="email"
+        value={formData.email}
+        onChange={(e) => handleInputChange('email', e.target.value)}
+        margin="normal"
+        required
+      />
+      
+      <TextField
+        fullWidth
+        label="Password"
+        type="password"
+        value={formData.password}
+        onChange={(e) => handleInputChange('password', e.target.value)}
+        margin="normal"
+        required
+        helperText="Minimum 6 characters"
+      />
+      
+      <TextField
+        fullWidth
+        label="Confirm Password"
+        type="password"
+        value={formData.confirmPassword}
+        onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
+        margin="normal"
+        required
+      />
+      
+      <FormControl fullWidth margin="normal">
+        <InputLabel>Role</InputLabel>
+        <Select
+          value={formData.role}
+          onChange={(e) => handleInputChange('role', e.target.value)}
+          label="Role"
+        >
+          <MenuItem value="staff">Staff</MenuItem>
+          <MenuItem value="admin">Admin</MenuItem>
+        </Select>
+      </FormControl>
+      
+      <Box sx={{ display: 'flex', gap: 2, mt: 3 }}>
+        <Button
+          type="submit"
+          variant="contained"
+          fullWidth
+          disabled={loading}
+        >
+          {loading ? 'Creating...' : 'Create User'}
+        </Button>
+        <Button
+          variant="outlined"
+          fullWidth
+          onClick={() => onSuccess()}
+        >
+          Cancel
+        </Button>
+      </Box>
+    </form>
+  );
+};
+
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const [showCreateUser, setShowCreateUser] = useState(false);
+  const { login, createUser } = useAuth();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -44,20 +194,7 @@ const Login = () => {
     }
   };
 
-  const handleDemoLogin = async (type) => {
-    setLoading(true);
-    try {
-      if (type === 'admin') {
-        await login('admin@mmhhardware.com', 'admin123');
-      } else {
-        await login('staff@mmhhardware.com', 'staff123');
-      }
-    } catch (error) {
-      setError('Demo login failed');
-    } finally {
-      setLoading(false);
-    }
-  };
+
 
   return (
     <Box
@@ -177,64 +314,39 @@ const Login = () => {
             </Button>
           </form>
 
-          <Divider sx={{ my: 3 }}>
-            <Typography variant="body2" sx={{ color: '#64748b' }}>
-              Demo Accounts
+          {/* Create User Link */}
+          <Box sx={{ textAlign: 'center', mt: 2 }}>
+            <Typography variant="body2" sx={{ color: '#64748b', mb: 1 }}>
+              Don't have an account?
             </Typography>
-          </Divider>
-
-          {/* Demo Login Buttons */}
-          <Box sx={{ display: 'flex', gap: 2 }}>
             <Button
-              fullWidth
-              variant="outlined"
-              onClick={() => handleDemoLogin('admin')}
-              disabled={loading}
-              sx={{
-                borderColor: '#3b82f6',
-                color: '#3b82f6',
-                '&:hover': {
-                  borderColor: '#2563eb',
-                  backgroundColor: 'rgba(59, 130, 246, 0.04)'
-                }
-              }}
+              variant="text"
+              color="primary"
+              onClick={() => setShowCreateUser(true)}
+              sx={{ textTransform: 'none' }}
             >
-              Admin Demo
-            </Button>
-            <Button
-              fullWidth
-              variant="outlined"
-              onClick={() => handleDemoLogin('staff')}
-              disabled={loading}
-              sx={{
-                borderColor: '#10b981',
-                color: '#10b981',
-                '&:hover': {
-                  borderColor: '#059669',
-                  backgroundColor: 'rgba(16, 185, 129, 0.04)'
-                }
-              }}
-            >
-              Staff Demo
+              Create New User
             </Button>
           </Box>
-
-                     {/* Demo Credentials */}
-           <Box sx={{ mt: 3, p: 2, backgroundColor: '#f8fafc', borderRadius: 2 }}>
-             <Typography variant="caption" sx={{ color: '#64748b', display: 'block', mb: 1 }}>
-               Demo Credentials:
-             </Typography>
-             <Typography variant="caption" sx={{ color: '#64748b', display: 'block' }}>
-               Admin: admin@mmhhardware.com / admin123
-             </Typography>
-             <Typography variant="caption" sx={{ color: '#64748b', display: 'block' }}>
-               Staff: staff@mmhhardware.com / staff123
-             </Typography>
-           </Box>
         </CardContent>
       </Card>
+
+      {/* Create User Dialog */}
+      <Dialog open={showCreateUser} onClose={() => setShowCreateUser(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Create New User</DialogTitle>
+        <DialogContent>
+          <CreateUserForm 
+            onSuccess={() => {
+              setShowCreateUser(false);
+              setError('');
+            }}
+            onError={(message) => setError(message)}
+          />
+        </DialogContent>
+      </Dialog>
     </Box>
   );
 };
 
+export { CreateUserForm };
 export default Login;

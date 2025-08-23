@@ -10,7 +10,8 @@ import {
   where, 
   orderBy,
   onSnapshot,
-  serverTimestamp
+  serverTimestamp,
+  setDoc
 } from 'firebase/firestore';
 import { db } from '../config/firebase.js';
 
@@ -47,8 +48,9 @@ export const firebaseData = {
       }
     },
 
-    // Add new product
-    async add(productData) {
+async add(productData) {
+  // Set expectedStock to currentStock initially
+  const expectedStock = productData.currentStock || 0; // Default to 0 if not provided
       try {
         const docRef = await addDoc(collection(db, 'inventory'), {
           ...productData,
@@ -158,51 +160,78 @@ export const firebaseData = {
     }
   },
 
-  // Sales (Completed Sales)
-  sales: {
+  // Activity feed
+  activity: {
+    async add(activity) {
+      try {
+        const docRef = await addDoc(collection(db, 'activity'), {
+          ...activity,
+          createdAt: serverTimestamp()
+        });
+        return { id: docRef.id, ...activity };
+      } catch (error) {
+        console.error('Error adding activity:', error);
+        throw error;
+      }
+    },
+
+    async getRecent(limitCount = 10) {
+      try {
+        const q = query(collection(db, 'activity'), orderBy('createdAt', 'desc'));
+        const snapshot = await getDocs(q);
+        return snapshot.docs.slice(0, limitCount).map(d => ({ id: d.id, ...d.data() }));
+      } catch (error) {
+        console.error('Error fetching recent activity:', error);
+        return [];
+      }
+    }
+  },
+
+  // Sales (Completed Orders)
+  sales: { // Keeping the object name as 'sales' for consistency with useInventory context, but it will now interact with 'orders' collection
     async getAll() {
       try {
-        const querySnapshot = await getDocs(collection(db, 'sales'));
+        const querySnapshot = await getDocs(collection(db, 'orders')); // Changed from 'sales' to 'orders'
         return querySnapshot.docs.map(doc => ({
           id: doc.id,
           ...doc.data()
         }));
       } catch (error) {
-        console.error('Error getting sales:', error);
+        console.error('Error getting orders:', error); // Changed log message
         throw error;
       }
     },
 
     async add(saleData) {
       try {
-        const docRef = await addDoc(collection(db, 'sales'), {
+        const docRef = await addDoc(collection(db, 'orders'), { // Changed from 'sales' to 'orders'
           ...saleData,
           createdAt: serverTimestamp()
         });
         return { id: docRef.id, ...saleData };
       } catch (error) {
-        console.error('Error adding sale:', error);
+        console.error('Error adding order:', error); // Changed log message
         throw error;
       }
     },
 
     async update(id, updates) {
       try {
-        const docRef = doc(db, 'sales', id);
+        const docRef = doc(db, 'orders', id); // Changed from 'sales' to 'orders'
         await updateDoc(docRef, updates);
         return { success: true };
       } catch (error) {
-        console.error('Error updating sale:', error);
+        console.error('Error updating order:', error); // Changed log message
         throw error;
       }
     },
 
     async delete(id) {
       try {
-        await deleteDoc(doc(db, 'sales', id));
+        await deleteDoc(doc(db, 'orders', id)); // Changed from 'sales' to 'orders'
         return { success: true };
       } catch (error) {
-        console.error('Error deleting sale:', error);
+        console.error('Error deleting order:', error); // Changed log message
         throw error;
       }
     }
